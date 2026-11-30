@@ -156,11 +156,22 @@ function toggleCopyMenu(btn, event){
 /* The plan card clips its content (overflow:hidden), which cut the menu off
  * below the "Copy for Telegram" button so its items couldn't be clicked.
  * Pin the menu to the viewport instead, under the button — or above it when
- * there isn't room below. (v4.51.1) */
+ * there isn't room below. (v4.51.1)
+ * v5.8.2: position:fixed alone isn't enough — a transform / animation on the
+ * card or the view makes "fixed" relative to that element, so on long issue
+ * lists the menu landed far above the screen. As a popover it is drawn in the
+ * browser's top layer, outside every card. */
 function placeCopyMenu(btn, menu){
   const r = btn.getBoundingClientRect();
   const gap = 6, margin = 8;
+  if(typeof menu.showPopover === 'function'){
+    menu.setAttribute('popover', 'manual');   // we open / close it ourselves
+    try { if(!menu.matches(':popover-open')) menu.showPopover(); } catch(_){}
+  }
   menu.style.position = 'fixed';
+  menu.style.margin = '0';
+  menu.style.right = 'auto';
+  menu.style.bottom = 'auto';
   menu.style.maxHeight = '';
   menu.style.overflowY = '';
   const w = menu.offsetWidth, h = menu.offsetHeight;
@@ -191,7 +202,8 @@ if(!window.__copyMenuScrollWired){
 function closeAllCopyMenus(){
   document.querySelectorAll('.copy-menu.open').forEach(m => {
     m.classList.remove('open');
-    ['position', 'left', 'top', 'maxHeight', 'overflowY'].forEach(k => { m.style[k] = ''; });
+    m.removeAttribute('popover');   // removing the attribute also leaves the top layer
+    ['position', 'left', 'top', 'right', 'bottom', 'margin', 'maxHeight', 'overflowY'].forEach(k => { m.style[k] = ''; });
   });
   document.querySelectorAll('.copy-menu-wrap .btn.active').forEach(b => b.classList.remove('active'));
   document.querySelectorAll('.copy-menu-wrap.is-open').forEach(w => w.classList.remove('is-open'));
@@ -214,6 +226,7 @@ function restoreOpenCopyMenu(){
     btn.classList.add('active');
     wrapper.classList.add('is-open');
     if(card) card.classList.add('menu-open');
+    placeCopyMenu(btn, menu);   // the list was re-rendered: position it again
   }
 }
 
