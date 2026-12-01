@@ -5,6 +5,10 @@
  *             status_id?, assigned_to_id?, custom_fields?: [{ id, value }],
  *             uploads?: [{ token, filename, content_type }] }
  * POST body { action: 'upload', filename, content_type, data (base64) } → { token }
+ * GET  ?issue_id=123            → one issue: current status, allowed statuses, latest notes (v5.9.0)
+ * POST body { action: 'status', issue_id, status_id, expected_status_id, notes? }
+ *             → change the status (editors and up), then read the issue again to
+ *               make sure Redmine really changed it
  * GET returns trackers enabled for the project, priorities, categories, and the
  * project's issue custom fields (with values seen on recent issues).
  * Env: REDMINE_API_KEY
@@ -102,6 +106,105 @@ async function fetchMemberships(apiKey, pid) {
   return out;
 }
 
+/* ---------------- v5.9.0: update an issue's status from the app ---------------- */
+const STATUS_ROLES = ['owner', 'admin', 'editor'];
+const toId = (v) => (/^\d{1,9}$/.test(String(v ?? '').trim()) ? Number(v) : 0);
+
+async function readIssue(apiKey, id, include) {
+  const r = await fetch(`${REDMINE_BASE}/issues/${id}.json${include ? `?include=${include}` : ''}`, { headers: headers(apiKey) });
+  const d = await r.json().catch(() => ({}));
+  return { ok: r.ok && !!d.issue, status: r.status, issue: d.issue || null };
+}
+
+function readFailed(res, status) {
+  const missing = status === 404;
+  return res.status(status >= 400 ? status : 502).json({
+    error: missing ? 'Issue not found in Redmine' : `Redmine returned ${status}`,
+    hint: status === 403 ? 'The Redmine account behind REDMINE_API_KEY cannot open this issue.' : ''
+  });
+}
+
+async function issueDetail(req, res, apiKey, user) {
+  const id = toId(req.query.issue_id);
+  if (!id) return res.status(400).json({ error: 'Invalid issue_id' });
+  const [got, all] = await Promise.all([
+    readIssue(apiKey, id, 'journals,allowed_statuses'),
+    fetch(`${REDMINE_BASE}/issue_statuses.json`, { headers: headers(apiKey) })
+      .then(r => (r.ok ? r.json() : null)).catch(() => null)
+  ]);
+  if (!got.ok) return readFailed(res, got.status);
+  const i = got.issue;
+  // allowed_statuses (Redmine 5+) follows the workflow; older servers don't send it
+  const byWorkflow = Array.isArray(i.allowed_statuses);
+  const statuses = ((byWorkflow ? i.allowed_statuses : (all && all.issue_statuses)) || [])
+    .map(s => ({ id: s.id, name: s.name, is_closed: !!s.is_closed }));
+  if (!byWorkflow && !statuses.length) return res.status(502).json({ error: 'Could not load the status list from Redmine' });
+  const notes = (i.journals || []).filter(j => String(j.notes || '').trim()).slice(-3).reverse()
+    .map(j => ({ text: String(j.notes).trim().slice(0, 1500), by: (j.user && j.user.name) || '', at: j.created_on || '' }));
+  return res.status(200).json({
+    issue: {
+      id: i.id, subject: i.subject || '', description: String(i.description || '').slice(0, 6000),
+      status: i.status || null, project: (i.project && i.project.name) || '',
+      tracker: (i.tracker && i.tracker.name) || '', priority: (i.priority && i.priority.name) || '',
+      assigned_to: (i.assigned_to && i.assigned_to.name) || '', updated_on: i.updated_on || ''
+    },
+    statuses, byWorkflow, notes,
+    canUpdate: !!(user.member && STATUS_ROLES.includes(user.member.role))
+  });
+}
+
+async function updateStatus(res, apiKey, user, body) {
+  if (!user.member || !STATUS_ROLES.includes(user.member.role)) {
+    return res.status(403).json({ error: 'Viewers cannot change issues', hint: 'Ask an admin for editor access.' });
+  }
+  const id = toId(body.issue_id);
+  const statusId = toId(body.status_id);
+  const expected = toId(body.expected_status_id);
+  const notes = String(body.notes || '').trim().slice(0, 5000);
+  if (!id || !statusId || !expected) return res.status(400).json({ error: 'issue_id, status_id and expected_status_id are required' });
+
+  const before = await readIssue(apiKey, id);
+  if (!before.ok) return readFailed(res, before.status);
+  const current = before.issue.status || {};
+  // someone else changed it after the popup was opened: don't overwrite their change
+  if (current.id !== expected) {
+    return res.status(409).json({ error: `The status is now “${current.name}” — it was changed after you opened it`, code: 'STATUS_CHANGED' });
+  }
+  if (current.id === statusId) return res.status(400).json({ error: 'The issue already has that status' });
+
+  const issue = { status_id: statusId };
+  if (notes) issue.notes = notes;
+  const r = await fetch(`${REDMINE_BASE}/issues/${id}.json`, { method: 'PUT', headers: headers(apiKey), body: JSON.stringify({ issue }) });
+  if (!r.ok) {
+    const d = await r.json().catch(() => ({}));
+    const hints = {
+      401: 'The REDMINE_API_KEY on the server is invalid or expired.',
+      403: 'The Redmine account behind REDMINE_API_KEY is not allowed to edit this issue.',
+      422: 'Redmine refused the change. It may require other fields first — open the issue in Redmine.'
+    };
+    return res.status(r.status).json({
+      error: r.status === 422 ? 'Redmine rejected the change' : `Redmine returned ${r.status}`,
+      errors: Array.isArray(d.errors) ? d.errors.map(String) : [], hint: hints[r.status] || ''
+    });
+  }
+
+  // Redmine can answer "success" and silently keep the old status when the workflow forbids it
+  const after = await readIssue(apiKey, id);
+  if (!after.ok) {
+    return res.status(502).json({ error: 'The change was sent, but the issue could not be read back', hint: 'Check it in Redmine before trying again.', code: 'UNVERIFIED' });
+  }
+  const now = after.issue.status || {};
+  if (now.id !== statusId) {
+    return res.status(409).json({
+      error: `Redmine kept the status at “${now.name}”`,
+      hint: `The workflow does not allow this change for the Redmine account behind the app.${notes ? ' Your note may already be saved on the issue, so check before sending it again.' : ''}`,
+      code: 'NOT_CHANGED'
+    });
+  }
+  console.log('status update', { issue: id, from: current.name, to: now.name, by: user.email });
+  return res.status(200).json({ ok: true, id, status: now, previous: current });
+}
+
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   const user = await requireUser(req, res);
@@ -117,6 +220,10 @@ export default async function handler(req, res) {
   }
 
   try {
+    if (req.method === 'GET' && req.query.issue_id !== undefined) {
+      return await issueDetail(req, res, apiKey, user);
+    }
+
     if (req.method === 'GET') {
       // Only numeric ids or Redmine identifiers — never raw path segments
       const projectRaw = String(req.query.project_id || '').trim();
@@ -210,6 +317,8 @@ export default async function handler(req, res) {
 
     if (req.method === 'POST') {
       const body = await readBody(req);
+
+      if (body.action === 'status') return await updateStatus(res, apiKey, user, body);
 
       // Attachment upload → Redmine token (sent as base64 JSON to work on every runtime)
       if (body.action === 'upload') {

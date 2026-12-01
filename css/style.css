@@ -4703,3 +4703,32 @@ span.mm-hero-client{cursor:default}
 @keyframes upReadyPulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,currentColor 55%,transparent)}70%,100%{box-shadow:0 0 0 7px transparent}}
 @media (prefers-reduced-motion:reduce){.up-ready i,.summary-ready i{animation:none}}
 @media (max-width:760px){.up-stage{width:100%;overflow-x:auto}.up-stage-btn{flex:1}}
+
+/* v5.9.0: change an issue's status from the app */
+.issue-status-btn{display:inline-flex;align-items:center;gap:6px;max-width:220px;padding:2px 9px;border-radius:999px;border:1px solid var(--line-strong);background:var(--surface);color:var(--text);font:600 11.5px/1.7 inherit;font-family:inherit;cursor:pointer;vertical-align:middle}
+.issue-status-btn:hover{border-color:var(--brand);color:var(--brand)}
+.issue-status-btn:focus-visible{outline:2px solid var(--brand);outline-offset:1px}
+.issue-status-btn i{width:7px;height:7px;border-radius:50%;background:var(--brand);flex-shrink:0}
+.issue-status-btn span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.issue-status-btn b{font-size:9px;opacity:.6}
+.st-overlay{z-index:10100}
+.st-head-acts{display:flex;align-items:center;gap:10px}
+.st-link{font-size:12px;color:var(--text-secondary)}
+.st-subject{font-size:15px;font-weight:600;line-height:1.45;overflow-wrap:anywhere}
+.st-meta{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 14px}
+.st-details{border:1px solid var(--line);border-radius:10px;padding:9px 12px;margin-bottom:8px}
+.st-details summary{cursor:pointer;font-size:12.5px;font-weight:600}
+.st-text{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12.5px;line-height:1.6;color:var(--text-secondary);max-height:200px;overflow-y:auto;margin-top:6px}
+.st-note{margin-top:10px}
+.st-note small{color:var(--text-tertiary)}
+.st-now{margin:16px 0 4px;font-size:13px}
+.st-now strong{margin-left:6px}
+.st-label{display:block;margin:14px 0 6px;font-size:12.5px;font-weight:600}
+.st-modal .select,.st-modal textarea.input{width:100%}
+.st-muted{margin:8px 0 0;font-size:12px;color:var(--text-tertiary)}
+.st-error{margin-top:14px;padding:11px 13px;border:1px solid #fca5a5;border-radius:10px;background:#fef2f2;color:#991b1b;font-size:12.5px;line-height:1.55}
+.st-error p{margin:5px 0 0}
+.st-error .btn{margin-top:9px}
+.st-error[hidden]{display:none}
+.plan-issue-row .pi-main{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;min-width:0}
+.plan-issue-row .pi-main .pi-desc{flex:0 1 auto;min-width:0;max-width:100%}

@@ -2,6 +2,7 @@
  * New issues view + shared issue table cells
  * (split from the former monolithic src/app.js — v4.40.0)
  */
+import { statusChipButton } from './status-update.js';
 import { ICON } from '../icons.js';
 import { RedmineState } from '../core/state.js';
 import { $, escapeHtml, formatDate, resolveIssueCategory, toast } from '../core/helpers.js';
@@ -341,7 +342,7 @@ function issueDescriptionCell(issue, opts = {}){
     showProject ? projectChip(proj) : ''
   ].filter(Boolean).join('');
   return `<div class="issue-subject-line">${escapeHtml(issue.subject || '—')}</div>
-    <div class="issue-chip-row">${chips}${extraHtml}${issueNoteChip(issue.id)}</div>`;
+    <div class="issue-chip-row">${statusChipButton(issue.id, issue.status?.name)}${chips}${extraHtml}${issueNoteChip(issue.id)}</div>`;
 }
 
 function categoryChip(name){

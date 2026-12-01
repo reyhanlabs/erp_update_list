@@ -1,5 +1,5 @@
 /** App version & shared constants */
-export const APP_VERSION = '5.8.2';
+export const APP_VERSION = '5.9.0';
 export const APP_VERSION_DATE = '2026-11-19';
 export const APP_VERSION_NOTE = 'Editing keeps a guide in place';
 

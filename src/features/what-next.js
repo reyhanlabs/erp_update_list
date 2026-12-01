@@ -2,6 +2,7 @@
  * What Next ranking + dashboard attention
  * (split from the former monolithic src/app.js — v4.40.0)
  */
+import { statusChipButton } from './status-update.js';
 import { ICON } from '../icons.js';
 import { RedmineState } from '../core/state.js';
 import { $, escapeHtml, toast } from '../core/helpers.js';
@@ -203,6 +204,7 @@ function renderWhatNext(){
       <td class="col-subject">
         <div class="wn-subject">${escapeHtml(issue.subject || '—')}</div>
         <div class="issue-chip-row" style="margin:4px 0">
+          ${statusChipButton(issue.id, issue.status?.name)}
           ${categoryChip(issue.category?.name || '')}
           ${assigneeChip(issue.assigned_to)}
           ${projectChip(issue._projectLabel || '')}

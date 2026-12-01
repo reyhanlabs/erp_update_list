@@ -2,6 +2,7 @@
  * Plans CRUD + rendering
  * (split from the former monolithic src/app.js — v4.40.0)
  */
+import { statusChipButton } from '../status-update.js';
 import { renderDashReady, planStage, stageChip } from '../../ui/v5.js';
 import { ICON } from '../../icons.js';
 import { State } from '../../core/state.js';
@@ -296,7 +297,7 @@ function renderPlanCard(d){
     const client = (window.__issueClientById || {})[String(num)] || '';
     return `<div class="plan-issue-row">
       <a class="pi-num" href="${escapeHtml(url)}" target="_blank" rel="noopener" title="Open in Redmine">#${escapeHtml(num)}</a>
-      <span class="pi-desc">${escapeHtml(desc || url)}</span>
+      <span class="pi-main"><span class="pi-desc">${escapeHtml(desc || url)}</span>${statusChipButton(p.number)}</span>
       <span class="pi-cl">${client ? `<span class="pi-client" title="${escapeHtml(client)}">${escapeHtml(client)}</span>` : '<span class="pi-none">—</span>'}</span>
       ${catHtml}
       <a class="pi-open" href="${escapeHtml(url)}" target="_blank" rel="noopener" title="Open in Redmine">${ICON.externalLink}</a>

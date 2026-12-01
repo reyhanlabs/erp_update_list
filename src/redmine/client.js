@@ -193,6 +193,7 @@ async function requestRedmine(url){
 }
 
 export {
+  RedmineCache,
   applyStatusParam,
   fetchRedmine
 };

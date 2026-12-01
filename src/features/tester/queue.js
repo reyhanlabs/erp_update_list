@@ -2,6 +2,7 @@
  * Tester queue (Ready for Testing) list
  * (split from the former monolithic src/app.js — v4.40.0)
  */
+import { statusChipButton } from '../status-update.js';
 import { RFT_STATUS_CACHE_KEY } from '../../config.js';
 import { ICON } from '../../icons.js';
 import { RedmineState } from '../../core/state.js';
@@ -138,6 +139,7 @@ function renderTesterTable(list){
       </div>
       <div class="tester-mcard-subject">${escapeHtml(issue.subject || '—')}</div>
       <div class="issue-chip-row" style="margin:6px 0 4px">
+        ${statusChipButton(issue.id, issue.status?.name)}
         ${categoryChip(issue.category?.name || '')}
         ${assigneeChip(issue.assigned_to)}
         ${projectChip(issue._projectLabel || issue.project?.name || '')}
