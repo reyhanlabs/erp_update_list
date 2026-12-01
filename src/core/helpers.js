@@ -115,9 +115,11 @@ function rememberIssueMeta(issues){
   if(!window.__issueCategoryById) window.__issueCategoryById = {};
   if(!window.__issueTrackerById) window.__issueTrackerById = {};
   if(!window.__issueClientById) window.__issueClientById = {};
+  if(!window.__issueStatusById) window.__issueStatusById = {};
   (issues || []).forEach(i => {
     if(!i || i.id == null) return;
     const id = String(i.id);
+    if(i.status?.name) window.__issueStatusById[id] = i.status.name;   // v5.9.1: Update Plan status column
     window.__issueClientById[id] = issueClientName(i);   // v4.80.0 ('' = issue has no client)
     const cat = i.category?.name;
     if(cat && String(cat).trim()) window.__issueCategoryById[id] = String(cat).trim();

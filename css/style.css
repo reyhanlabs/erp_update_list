@@ -4667,7 +4667,7 @@ span.mm-hero-client{cursor:default}
 .up-cols span:last-child{text-align:right}
 .up-group .up-client.is-row{max-width:100%;font-size:11px;padding:1px 8px}
 .up-none,.pi-none{color:var(--text-tertiary);font-size:12px}
-.issues-block .plan-issue-row{grid-template-columns:62px minmax(0,1fr) 150px 110px 18px !important}
+.issues-block .plan-issue-row{grid-template-columns:62px minmax(0,1fr) 150px 110px 168px 18px !important}
 .plan-issue-row .pi-cl{min-width:0;display:flex}
 .plan-issue-row .pi-client{max-width:100%;font-size:10.5px;padding:1px 8px}
 .plan-issue-row .pi-cat{justify-self:start}
@@ -4681,7 +4681,7 @@ span.mm-hero-client{cursor:default}
   .up-group li .up-cl{margin-left:66px}
   .up-group li .up-catc:empty{display:none}
   .issues-block .plan-issue-row{grid-template-columns:56px minmax(0,1fr) 18px !important}
-  .issues-block .plan-issue-row .pi-cl,.issues-block .plan-issue-row .pi-cat{grid-column:2}
+  .issues-block .plan-issue-row .pi-cl,.issues-block .plan-issue-row .pi-cat,.issues-block .plan-issue-row .pi-st{grid-column:2}
   .plan-issue-row.pi-cols{display:none}
 }
 
@@ -4705,12 +4705,19 @@ span.mm-hero-client{cursor:default}
 @media (max-width:760px){.up-stage{width:100%;overflow-x:auto}.up-stage-btn{flex:1}}
 
 /* v5.9.0: change an issue's status from the app */
-.issue-status-btn{display:inline-flex;align-items:center;gap:6px;max-width:220px;padding:2px 9px;border-radius:999px;border:1px solid var(--line-strong);background:var(--surface);color:var(--text);font:600 11.5px/1.7 inherit;font-family:inherit;cursor:pointer;vertical-align:middle}
+.issue-status-btn{display:inline-flex;align-items:center;gap:7px;width:164px;max-width:100%;min-height:32px;padding:3px 11px;border-radius:9px;border:1px solid var(--line-strong);background:var(--surface);color:var(--text);font:600 11.5px/1.7 inherit;font-family:inherit;cursor:pointer;vertical-align:middle}
 .issue-status-btn:hover{border-color:var(--brand);color:var(--brand)}
 .issue-status-btn:focus-visible{outline:2px solid var(--brand);outline-offset:1px}
 .issue-status-btn i{width:7px;height:7px;border-radius:50%;background:var(--brand);flex-shrink:0}
 .issue-status-btn span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.issue-status-btn span{flex:1;text-align:left}
 .issue-status-btn b{font-size:9px;opacity:.6}
+.tester-table .col-status{width:180px;white-space:nowrap}
+.plan-issue-row .pi-st{min-width:0}
+.tester-mcard-status{margin-top:9px}
+.tester-mcard-status .issue-status-btn{width:100%;min-height:38px}
+body[data-role="viewer"] .issue-status-btn{pointer-events:none;border-style:dashed}
+body[data-role="viewer"] .issue-status-btn b{display:none}
 .st-overlay{z-index:10100}
 .st-head-acts{display:flex;align-items:center;gap:10px}
 .st-link{font-size:12px;color:var(--text-secondary)}
@@ -4730,5 +4737,17 @@ span.mm-hero-client{cursor:default}
 .st-error p{margin:5px 0 0}
 .st-error .btn{margin-top:9px}
 .st-error[hidden]{display:none}
-.plan-issue-row .pi-main{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;min-width:0}
-.plan-issue-row .pi-main .pi-desc{flex:0 1 auto;min-width:0;max-width:100%}
+/* phones: each table row becomes a card, with the status button across the bottom */
+@media(max-width:700px){
+  .tester-table,.tester-table thead,.tester-table tbody{display:block;width:100%}
+  .tester-table thead tr,.tester-table tbody tr{display:flex;flex-wrap:wrap;align-items:center}
+  .tester-table thead th:not(.col-check){display:none}
+  .tester-table thead th.col-check{background:none;border:0;padding:4px 12px}
+  .tester-table tbody tr{padding:8px 4px;border-bottom:1px solid var(--line)}
+  .tester-table tbody td{display:block;width:auto;border:0;padding:4px 8px}
+  .tester-table tbody td.col-open{margin-left:auto}
+  .tester-table tbody td.col-subject{order:1;flex:1 1 100%;min-width:0}
+  .tester-table tbody td.col-status{order:2;flex:1 1 100%;width:100%}
+  .tester-table tbody td.col-tracker,.tester-table tbody td.col-updated{display:none}
+  .tester-table .col-status .issue-status-btn{width:100%;min-height:40px}
+}

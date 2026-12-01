@@ -20,7 +20,7 @@ function statusChipButton(id, name){
   // use the saved status only while a list still holds the old one (or has none)
   const c = changed.get(key);
   const label = (c && (!name || name === c.from) ? c.to : name) || 'Status';
-  return `<button type="button" class="issue-status-btn" data-perm="edit" data-status-id="${key}" title="Change the status of #${key}" aria-label="Change the status of #${key}"><i aria-hidden="true"></i><span>${escapeHtml(label)}</span><b aria-hidden="true">▾</b></button>`;
+  return `<button type="button" class="issue-status-btn" data-status-id="${key}" title="Change the status of #${key}" aria-label="Change the status of #${key}"><i aria-hidden="true"></i><span>${escapeHtml(label)}</span><b aria-hidden="true">▾</b></button>`;
 }
 
 const when = (iso) => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); };

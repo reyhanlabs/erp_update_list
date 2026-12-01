@@ -2,6 +2,7 @@
  * By Client view
  * (split from the former monolithic src/app.js — v4.40.0)
  */
+import { statusChipButton } from './status-update.js';
 import { ICON } from '../icons.js';
 import { RedmineState } from '../core/state.js';
 import { $, escapeHtml, toast } from '../core/helpers.js';
@@ -643,13 +644,12 @@ function renderClientTable(issues){
     const url = `https://pjm.zahironline.com/issues/${issue.id}`;
     const pri = issue.priority?.name || '—';
     const priHtml = (typeof priorityBadge === 'function') ? priorityBadge(pri) : escapeHtml(pri);
-    const st = issue.status?.name || '—';
     return `<tr class="tester-tr" onclick="window.open('${escapeHtml(url)}','_blank','noopener')">
       ${issueSelectCell(issue.id)}
       <td class="col-id"><a href="${escapeHtml(url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">#${issue.id}</a></td>
       <td class="col-subject">${issueDescriptionCell(issue, { showProject: true })}</td>
+      <td class="col-status">${statusChipButton(issue.id, issue.status?.name)}</td>
       <td class="col-priority">${priHtml}</td>
-      <td class="col-tracker">${escapeHtml(st)}</td>
       <td class="col-open"><a href="${escapeHtml(url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${ICON.externalLink}</a></td>
     </tr>`;
   }).join('');
@@ -659,8 +659,8 @@ function renderClientTable(issues){
         ${issueSelectHeader()}
         <th class="col-id">Issue</th>
         <th class="col-subject">Description</th>
+        <th class="col-status">Status</th>
         <th class="col-priority">Priority</th>
-        <th class="col-tracker">Status</th>
         <th class="col-open"></th>
       </tr></thead>
       <tbody>${rows}</tbody>

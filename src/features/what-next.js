@@ -204,7 +204,6 @@ function renderWhatNext(){
       <td class="col-subject">
         <div class="wn-subject">${escapeHtml(issue.subject || '—')}</div>
         <div class="issue-chip-row" style="margin:4px 0">
-          ${statusChipButton(issue.id, issue.status?.name)}
           ${categoryChip(issue.category?.name || '')}
           ${assigneeChip(issue.assigned_to)}
           ${projectChip(issue._projectLabel || '')}
@@ -212,6 +211,7 @@ function renderWhatNext(){
         </div>
         <div class="wn-reasons">${reasons}</div>
       </td>
+      <td class="col-status">${statusChipButton(issue.id, issue.status?.name)}</td>
       <td class="col-priority">${priHtml}</td>
       <td class="col-score" title="Urgency score">${issue._score}</td>
       <td class="col-open"><a href="${escapeHtml(url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${ICON.externalLink}</a></td>
@@ -230,6 +230,7 @@ function renderWhatNext(){
           <th class="col-rank">#</th>
           <th class="col-id">Issue</th>
           <th class="col-subject">Description</th>
+          <th class="col-status">Status</th>
           <th class="col-priority">Priority</th>
           <th class="col-score">Score</th>
           <th class="col-open"></th>

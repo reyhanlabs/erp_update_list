@@ -342,7 +342,7 @@ function issueDescriptionCell(issue, opts = {}){
     showProject ? projectChip(proj) : ''
   ].filter(Boolean).join('');
   return `<div class="issue-subject-line">${escapeHtml(issue.subject || '—')}</div>
-    <div class="issue-chip-row">${statusChipButton(issue.id, issue.status?.name)}${chips}${extraHtml}${issueNoteChip(issue.id)}</div>`;
+    <div class="issue-chip-row">${chips}${extraHtml}${issueNoteChip(issue.id)}</div>`;
 }
 
 function categoryChip(name){
@@ -378,6 +378,7 @@ function renderIssueStatusTable(issues, { showProject = true } = {}){
       ${issueSelectCell(issue.id)}
       <td class="col-id"><a href="${escapeHtml(url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">#${issue.id}</a></td>
       <td class="col-subject">${issueDescriptionCell(issue, { showProject })}</td>
+      <td class="col-status">${statusChipButton(issue.id, issue.status?.name)}</td>
       <td class="col-priority">${priHtml}</td>
       <td class="col-updated">${escapeHtml(updated)}</td>
       <td class="col-open"><a href="${escapeHtml(url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${ICON.externalLink}</a></td>
@@ -390,6 +391,7 @@ function renderIssueStatusTable(issues, { showProject = true } = {}){
         ${issueSelectHeader()}
         <th class="col-id">Issue</th>
         <th class="col-subject">Description</th>
+        <th class="col-status">Status</th>
         <th class="col-priority">Priority</th>
         <th class="col-updated">Updated</th>
         <th class="col-open"></th>

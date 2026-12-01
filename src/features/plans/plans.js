@@ -249,7 +249,7 @@ async function enrichPlanIssueCategories(plan){
   if(!ids.length) return false;
 
   // Skip fetch if every id already has tracker in cache (and, v4.80.0, a known client — '' counts)
-  const missing = ids.filter(id => !(window.__issueTrackerById && window.__issueTrackerById[id]) || !(window.__issueClientById && id in window.__issueClientById));
+  const missing = ids.filter(id => !(window.__issueTrackerById && window.__issueTrackerById[id]) || !(window.__issueClientById && id in window.__issueClientById) || !(window.__issueStatusById && window.__issueStatusById[id]));
   if(!missing.length && ids.every(id => window.__issueCategoryById && window.__issueCategoryById[id])){
     return true;
   }
@@ -297,9 +297,10 @@ function renderPlanCard(d){
     const client = (window.__issueClientById || {})[String(num)] || '';
     return `<div class="plan-issue-row">
       <a class="pi-num" href="${escapeHtml(url)}" target="_blank" rel="noopener" title="Open in Redmine">#${escapeHtml(num)}</a>
-      <span class="pi-main"><span class="pi-desc">${escapeHtml(desc || url)}</span>${statusChipButton(p.number)}</span>
+      <span class="pi-desc">${escapeHtml(desc || url)}</span>
       <span class="pi-cl">${client ? `<span class="pi-client" title="${escapeHtml(client)}">${escapeHtml(client)}</span>` : '<span class="pi-none">—</span>'}</span>
       ${catHtml}
+      <span class="pi-st">${statusChipButton(p.number, (window.__issueStatusById || {})[String(num)])}</span>
       <a class="pi-open" href="${escapeHtml(url)}" target="_blank" rel="noopener" title="Open in Redmine">${ICON.externalLink}</a>
     </div>`;
   }).join('');
@@ -315,7 +316,7 @@ function renderPlanCard(d){
             <span>Issue List</span>
             <span class="count-pill">${totalIssue}</span>
           </div>
-          <div class="plan-issue-list"><div class="plan-issue-row pi-cols" aria-hidden="true"><span>No.</span><span>Description</span><span>Client</span><span>Category</span><span></span></div>${issueRows}</div>
+          <div class="plan-issue-list"><div class="plan-issue-row pi-cols" aria-hidden="true"><span>No.</span><span>Description</span><span>Client</span><span>Category</span><span>Status</span><span></span></div>${issueRows}</div>
         </div>
       </div>`
     : '';

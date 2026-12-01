@@ -116,6 +116,7 @@ function renderTesterTableRows(list){
       ${issueSelectCell(issue.id)}
       <td class="col-id"><a href="${escapeHtml(url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">#${issue.id}</a>${isNew ? '<span class="new-chip">NEW</span>' : ''}</td>
       <td class="col-subject" title="${escapeHtml(issue.subject || '')}">${issueDescriptionCell(issue, { showProject: true })}</td>
+      <td class="col-status">${statusChipButton(issue.id, issue.status?.name)}</td>
       <td class="col-priority">${priorityBadge(priority)}</td>
       <td class="col-tracker">${escapeHtml(tracker)}</td>
       <td class="col-updated">${escapeHtml(updated)}</td>
@@ -139,7 +140,6 @@ function renderTesterTable(list){
       </div>
       <div class="tester-mcard-subject">${escapeHtml(issue.subject || '—')}</div>
       <div class="issue-chip-row" style="margin:6px 0 4px">
-        ${statusChipButton(issue.id, issue.status?.name)}
         ${categoryChip(issue.category?.name || '')}
         ${assigneeChip(issue.assigned_to)}
         ${projectChip(issue._projectLabel || issue.project?.name || '')}
@@ -148,6 +148,7 @@ function renderTesterTable(list){
         <span>${escapeHtml(tracker)}</span>
         <span>${escapeHtml(updated)}</span>
       </div>
+      <div class="tester-mcard-status">${statusChipButton(issue.id, issue.status?.name)}</div>
     </a>`;
   }).join('');
 
@@ -158,6 +159,7 @@ function renderTesterTable(list){
           ${issueSelectHeader()}
           <th class="col-id">Issue</th>
           <th class="col-subject">Description</th>
+          <th class="col-status">Status</th>
           <th class="col-priority">Priority</th>
           <th class="col-tracker">Tracker</th>
           <th class="col-updated">Updated</th>

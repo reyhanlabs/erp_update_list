@@ -2,6 +2,7 @@
  * Active work view
  * (split from the former monolithic src/app.js — v4.40.0)
  */
+import { statusChipButton } from './status-update.js';
 import { ICON } from '../icons.js';
 import { RedmineState } from '../core/state.js';
 import { $, escapeHtml, rememberIssueCategories, toast } from '../core/helpers.js';
@@ -254,6 +255,7 @@ function renderActiveWorkTable(list){
       ${issueSelectCell(issue.id)}
       <td class="col-id"><a href="${escapeHtml(url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">#${issue.id}</a></td>
       <td class="col-subject">${issueDescriptionCell(issue, { showProject: true, showAssignee: true })}</td>
+      <td class="col-status">${statusChipButton(issue.id, issue.status?.name)}</td>
       <td class="col-priority">${priHtml}</td>
       <td class="col-open"><a href="${escapeHtml(url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${ICON.externalLink}</a></td>
     </tr>`;
@@ -264,6 +266,7 @@ function renderActiveWorkTable(list){
         ${issueSelectHeader()}
         <th class="col-id">Issue</th>
         <th class="col-subject">Description</th>
+        <th class="col-status">Status</th>
         <th class="col-priority">Priority</th>
         <th class="col-open"></th>
       </tr></thead>
