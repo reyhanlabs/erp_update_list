@@ -4763,3 +4763,29 @@ body[data-role="viewer"] .issue-status-btn b{display:none}
 .st-files b{font-size:12px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .st-files small{font-size:11px;color:var(--text-tertiary)}
 #stNote{min-height:92px;height:auto;resize:vertical;line-height:1.5;padding-top:9px}
+
+/* v5.10.1: colour in the status buttons and the Update issue popup */
+[data-tone]{--tone:#64748b}
+[data-tone="new"]{--tone:#2563eb}
+[data-tone="progress"]{--tone:#d97706}
+[data-tone="testing"]{--tone:#0891b2}
+[data-tone="resolved"]{--tone:#16a34a}
+[data-tone="deploy"]{--tone:#4f46e5}
+[data-tone="rework"]{--tone:#dc2626}
+[data-tone="feedback"]{--tone:#9333ea}
+.issue-status-btn[data-tone],.st-pill[data-tone],.st-modal select.select[data-tone]{background-color:color-mix(in srgb,var(--tone) 12%,var(--surface));border:1px solid color-mix(in srgb,var(--tone) 38%,var(--surface));color:color-mix(in srgb,var(--tone) 72%,var(--text))}
+.issue-status-btn[data-tone]:hover{border-color:var(--tone);color:color-mix(in srgb,var(--tone) 72%,var(--text))}
+.issue-status-btn[data-tone] i{background:var(--tone)}
+.st-pill{display:inline-block;padding:3px 10px;border-radius:999px;font-size:11.5px;font-weight:600}
+.st-pill-status{font-size:12.5px;padding:4px 12px}
+.st-modal select.select[data-tone]{font-weight:600;border-width:1.5px}
+.st-modal select.select option{background:var(--surface);color:var(--text);font-weight:500}
+.st-modal::before{display:none}
+.st-modal .modal-head{background:linear-gradient(115deg,#061E57 0%,#265196 60%,#3B7DD8 100%);border-bottom:0}
+.st-modal .modal-head h3,.st-modal .modal-head .st-link,.st-modal .modal-head .btn-icon{color:#fff}
+.st-modal .modal-head .btn-icon:hover{background:rgba(255,255,255,.18)}
+.st-modal .st-details{border-color:color-mix(in srgb,#2563eb 22%,var(--surface));background:color-mix(in srgb,#2563eb 5%,var(--surface))}
+.st-modal .st-drop{border-color:color-mix(in srgb,#2563eb 50%,var(--surface));background:color-mix(in srgb,#2563eb 7%,var(--surface))}
+.st-modal .st-drop b{color:color-mix(in srgb,#2563eb 75%,var(--text))}
+.st-modal .st-drop:hover,.st-modal .st-drop.is-over{border-color:#2563eb;background:color-mix(in srgb,#2563eb 13%,var(--surface))}
+.st-modal .btn-primary,.st-modal .btn-primary:hover{background:linear-gradient(135deg,#1d4ed8,#2563eb);color:#fff}

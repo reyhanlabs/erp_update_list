@@ -15,6 +15,14 @@ const changed = new Map();   // issue id → { from, to } saved in this session
 let box = null, state = null;
 const MAX_FILES = 5;
 
+/* one colour per kind of status; the order matters ("Ready for Testing" before the rest) */
+const TONES = [['rework', /rework|reopen|re-open|reject|fail/i], ['feedback', /feedback|pending|hold|wait/i], ['testing', /test|\bqa\b|review|verif/i],
+  ['resolved', /resolv|done|pass|complete|fixed/i], ['deploy', /deploy|release/i], ['progress', /progress|develop|doing|assigned/i],
+  ['closed', /close|cancel/i], ['new', /new|open/i]];
+const statusTone = (name) => (TONES.find(([, re]) => re.test(String(name || ''))) || ['other'])[0];
+const priorityTone = (name) => /immediate|urgent|critical/i.test(name) ? 'rework' : /high/i.test(name) ? 'progress' : /low/i.test(name) ? 'closed' : 'new';
+const trackerTone = (name) => /bug|defect|error/i.test(name) ? 'rework' : /feature|enhance|improve/i.test(name) ? 'resolved' : 'deploy';
+
 /** The button shown on an issue row. */
 function statusChipButton(id, name){
   const key = String(id || '');
@@ -22,7 +30,7 @@ function statusChipButton(id, name){
   // use the saved status only while a list still holds the old one (or has none)
   const c = changed.get(key);
   const label = (c && (!name || name === c.from) ? c.to : name) || 'Status';
-  return `<button type="button" class="issue-status-btn" data-status-id="${key}" title="Change the status of #${key}" aria-label="Change the status of #${key}"><i aria-hidden="true"></i><span>${escapeHtml(label)}</span><b aria-hidden="true">▾</b></button>`;
+  return `<button type="button" class="issue-status-btn" data-tone="${statusTone(label)}" data-status-id="${key}" title="Change the status of #${key}" aria-label="Change the status of #${key}"><i aria-hidden="true"></i><span>${escapeHtml(label)}</span><b aria-hidden="true">▾</b></button>`;
 }
 
 const when = (iso) => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); };
@@ -163,13 +171,13 @@ function render(){
   const { issue: i, statuses, notes, byWorkflow, canUpdate } = state.data;
   const current = i.status || {};
   const options = statuses.filter(s => s.id !== current.id);
-  const meta = [i.project, i.tracker, i.priority, i.assigned_to || 'Unassigned'].filter(Boolean);
+  const meta = [[i.project, 'new'], [i.tracker, trackerTone(i.tracker)], [i.priority, priorityTone(i.priority)], [i.assigned_to || 'Unassigned', 'closed']].filter(([text]) => text);
   part('body').innerHTML = `
     <div class="st-subject">${escapeHtml(i.subject)}</div>
-    <div class="st-meta">${meta.map(m => `<span class="meta-chip">${escapeHtml(m)}</span>`).join('')}</div>
+    <div class="st-meta">${meta.map(([text, tone]) => `<span class="st-pill" data-tone="${tone}">${escapeHtml(text)}</span>`).join('')}</div>
     ${i.description ? `<details class="st-details"><summary>Description</summary><div class="st-text">${escapeHtml(i.description)}</div></details>` : ''}
     ${notes.length ? `<details class="st-details"><summary>Latest notes (${notes.length})</summary>${notes.map(n => `<div class="st-note"><small>${escapeHtml(n.by)} · ${escapeHtml(when(n.at))}</small><div class="st-text">${escapeHtml(n.text)}</div></div>`).join('')}</details>` : ''}
-    <div class="st-now">Current status <strong>${escapeHtml(current.name || '—')}</strong></div>
+    <div class="st-now">Current status <strong class="st-pill st-pill-status" data-tone="${statusTone(current.name)}">${escapeHtml(current.name || '—')}</strong></div>
     ${!canUpdate ? '<p class="st-muted">Your role can view issues but not change them.</p>'
       : `<label class="st-label" for="stSelect">New status</label>
     <select class="select" id="stSelect"><option value="">— Keep “${escapeHtml(current.name || '')}” —</option>${options.map(s => `<option value="${s.id}">${escapeHtml(s.name)}</option>`).join('')}</select>
@@ -188,8 +196,11 @@ function render(){
   const note = box.querySelector('#stNote'), input = box.querySelector('#stFiles');
   sel.value = options.some(s => String(s.id) === draft.status) ? draft.status : '';
   draft.status = sel.value;
+  // the dropdown takes the colour of the status that will be saved
+  const paint = () => { sel.dataset.tone = statusTone(sel.value ? sel.options[sel.selectedIndex].text : current.name); };
+  paint();
   note.value = draft.note;
-  sel.addEventListener('change', () => { draft.status = sel.value; syncSave(); });
+  sel.addEventListener('change', () => { draft.status = sel.value; paint(); syncSave(); });
   note.addEventListener('input', () => { draft.note = note.value; syncSave(); });
   input.addEventListener('change', () => { addFiles([...input.files]); input.value = ''; });
   renderFiles();
@@ -260,7 +271,7 @@ async function save(){
   }
   if(d.statusChanged){
     changed.set(mine.id, { from: mine.data.issue.status.name, to: d.status.name });
-    document.querySelectorAll(`.issue-status-btn[data-status-id="${mine.id}"] span`).forEach(el => { el.textContent = d.status.name; });
+    document.querySelectorAll(`.issue-status-btn[data-status-id="${mine.id}"]`).forEach(el => { el.dataset.tone = statusTone(d.status.name); el.querySelector('span').textContent = d.status.name; });
     refreshLists();
   }
   if(d.warning){
