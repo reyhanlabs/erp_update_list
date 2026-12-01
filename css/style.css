@@ -4751,3 +4751,15 @@ body[data-role="viewer"] .issue-status-btn b{display:none}
   .tester-table tbody td.col-tracker,.tester-table tbody td.col-updated{display:none}
   .tester-table .col-status .issue-status-btn{width:100%;min-height:40px}
 }
+
+/* v5.10.0: tester evidence in the status popup */
+.st-drop{display:flex;flex-direction:column;align-items:center;gap:3px;width:100%;padding:16px 12px;border:1.5px dashed var(--line-strong);border-radius:12px;background:transparent;color:var(--text);font-family:inherit;font-size:12.5px;text-align:center;cursor:pointer}
+.st-drop span{font-size:11.5px;color:var(--text-tertiary)}
+.st-drop:hover,.st-drop.is-over,.st-drop:focus-visible{border-color:var(--brand);background:var(--brand-soft)}
+.st-files{list-style:none;margin:0;padding:0}
+.st-files li{display:flex;align-items:center;gap:10px;margin-top:8px;padding:7px 9px;border:1px solid var(--line);border-radius:10px}
+.st-files img,.st-file-ic{width:56px;height:42px;object-fit:cover;border-radius:6px;display:flex;align-items:center;justify-content:center;background:var(--bg-subtle)}
+.st-files li>span:not(.st-file-ic){flex:1;min-width:0;display:flex;flex-direction:column}
+.st-files b{font-size:12px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.st-files small{font-size:11px;color:var(--text-tertiary)}
+#stNote{min-height:92px;height:auto;resize:vertical;line-height:1.5;padding-top:9px}

@@ -6,9 +6,9 @@
  *             uploads?: [{ token, filename, content_type }] }
  * POST body { action: 'upload', filename, content_type, data (base64) } → { token }
  * GET  ?issue_id=123            → one issue: current status, allowed statuses, latest notes (v5.9.0)
- * POST body { action: 'status', issue_id, status_id, expected_status_id, notes? }
- *             → change the status (editors and up), then read the issue again to
- *               make sure Redmine really changed it
+ * POST body { action: 'status', issue_id, status_id?, expected_status_id?, notes?, uploads? }
+ *             → change the status and / or add tester evidence (note, files) — editors
+ *               and up — then read the issue again to make sure Redmine really saved it
  * GET returns trackers enabled for the project, priorities, categories, and the
  * project's issue custom fields (with values seen on recent issues).
  * Env: REDMINE_API_KEY
@@ -109,6 +109,15 @@ async function fetchMemberships(apiKey, pid) {
 /* ---------------- v5.9.0: update an issue's status from the app ---------------- */
 const STATUS_ROLES = ['owner', 'admin', 'editor'];
 const toId = (v) => (/^\d{1,9}$/.test(String(v ?? '').trim()) ? Number(v) : 0);
+const MAX_EVIDENCE = 5;
+const plain = (t) => String(t || '').replace(/\r\n/g, '\n').trim();
+
+function cleanUploads(list, max) {
+  return (Array.isArray(list) ? list : [])
+    .filter(u => u && typeof u.token === 'string' && u.token)
+    .slice(0, max)
+    .map(u => ({ token: u.token, filename: String(u.filename || 'attachment').slice(0, 120), content_type: String(u.content_type || 'application/octet-stream').slice(0, 100) }));
+}
 
 async function readIssue(apiKey, id, include) {
   const r = await fetch(`${REDMINE_BASE}/issues/${id}.json${include ? `?include=${include}` : ''}`, { headers: headers(apiKey) });
@@ -160,20 +169,26 @@ async function updateStatus(res, apiKey, user, body) {
   const id = toId(body.issue_id);
   const statusId = toId(body.status_id);
   const expected = toId(body.expected_status_id);
-  const notes = String(body.notes || '').trim().slice(0, 5000);
-  if (!id || !statusId || !expected) return res.status(400).json({ error: 'issue_id, status_id and expected_status_id are required' });
+  const notes = plain(body.notes).slice(0, 5000);
+  const uploads = cleanUploads(body.uploads, MAX_EVIDENCE);
+  if (!id) return res.status(400).json({ error: 'issue_id is required' });
+  if (body.status_id && !statusId) return res.status(400).json({ error: 'Invalid status_id' });
+  if (!statusId && !notes && !uploads.length) return res.status(400).json({ error: 'Choose a new status, or add a note or a file' });
+  if (statusId && !expected) return res.status(400).json({ error: 'expected_status_id is required to change the status' });
 
-  const before = await readIssue(apiKey, id);
+  const before = await readIssue(apiKey, id, 'attachments,journals');
   if (!before.ok) return readFailed(res, before.status);
   const current = before.issue.status || {};
   // someone else changed it after the popup was opened: don't overwrite their change
-  if (current.id !== expected) {
+  if (statusId && current.id !== expected) {
     return res.status(409).json({ error: `The status is now “${current.name}” — it was changed after you opened it`, code: 'STATUS_CHANGED' });
   }
-  if (current.id === statusId) return res.status(400).json({ error: 'The issue already has that status' });
+  if (statusId && current.id === statusId) return res.status(400).json({ error: 'The issue already has that status' });
 
-  const issue = { status_id: statusId };
+  const issue = {};
+  if (statusId) issue.status_id = statusId;
   if (notes) issue.notes = notes;
+  if (uploads.length) issue.uploads = uploads;
   const r = await fetch(`${REDMINE_BASE}/issues/${id}.json`, { method: 'PUT', headers: headers(apiKey), body: JSON.stringify({ issue }) });
   if (!r.ok) {
     const d = await r.json().catch(() => ({}));
@@ -188,21 +203,40 @@ async function updateStatus(res, apiKey, user, body) {
     });
   }
 
-  // Redmine can answer "success" and silently keep the old status when the workflow forbids it
-  const after = await readIssue(apiKey, id);
+  // Redmine can answer "success" and silently skip what the account may not do
+  const after = await readIssue(apiKey, id, 'attachments,journals');
   if (!after.ok) {
     return res.status(502).json({ error: 'The change was sent, but the issue could not be read back', hint: 'Check it in Redmine before trying again.', code: 'UNVERIFIED' });
   }
   const now = after.issue.status || {};
-  if (now.id !== statusId) {
+  const newOnes = (key) => {
+    const old = new Set((before.issue[key] || []).map(x => x.id));
+    return (after.issue[key] || []).filter(x => !old.has(x.id));
+  };
+  const noteSaved = !!notes && newOnes('journals').some(j => plain(j.notes) === notes);
+  const filesSaved = !!uploads.length && newOnes('attachments').length >= uploads.length;
+  const missing = [notes && !noteSaved ? 'the note' : '', uploads.length && !filesSaved ? 'the file(s)' : ''].filter(Boolean).join(' and ');
+  const saved = [noteSaved ? 'The note was saved.' : '', filesSaved ? 'The file(s) were saved.' : ''].filter(Boolean).join(' ');
+
+  if (statusId && now.id !== statusId) {
     return res.status(409).json({
       error: `Redmine kept the status at “${now.name}”`,
-      hint: `The workflow does not allow this change for the Redmine account behind the app.${notes ? ' Your note may already be saved on the issue, so check before sending it again.' : ''}`,
-      code: 'NOT_CHANGED'
+      hint: ['The workflow does not allow this change for the Redmine account behind the app.', saved, missing ? `Not found on the issue: ${missing}.` : ''].filter(Boolean).join(' '),
+      code: 'NOT_CHANGED', noteSaved, filesSaved
     });
   }
-  console.log('status update', { issue: id, from: current.name, to: now.name, by: user.email });
-  return res.status(200).json({ ok: true, id, status: now, previous: current });
+  if (!statusId && missing) {
+    return res.status(409).json({
+      error: `Redmine did not show ${missing} on the issue`,
+      hint: [saved, 'Check the issue in Redmine before sending again.'].filter(Boolean).join(' '),
+      code: 'EVIDENCE_MISSING', noteSaved, filesSaved
+    });
+  }
+  console.log('issue update', { issue: id, from: current.name, to: now.name, note: noteSaved, files: filesSaved ? uploads.length : 0, by: user.email });
+  return res.status(200).json({
+    ok: true, id, status: now, previous: current, statusChanged: !!statusId, noteSaved, filesSaved,
+    warning: missing ? `The status was changed, but ${missing} did not appear on the issue` : ''
+  });
 }
 
 export default async function handler(req, res) {
