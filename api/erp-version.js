@@ -249,6 +249,7 @@ function scanPackageJson(text, source) {
 
 /* webpack 5 runtime: chunk id → file name, e.g.
      e+"."+{98513:"fb09bdf1…","npm.react":"14a4599…"}[e]+".chunk.js"
+   since 2026-12 Zahir Online writes the object in parentheses: ({98513:"fb09bdf1…"})[e]+".chunk.js"
    Named chunks (npm.*) use their name as id, so keys are numbers or quoted strings.
    An optional name map ({123:"npm.react"}[e]||e) is honoured too. */
 function webpackChunks(text, baseUrl) {
@@ -259,12 +260,12 @@ function webpackChunks(text, baseUrl) {
     return open >= 0 ? text.slice(open + 1, endIdx) : null;
   };
   const nameMap = {};
-  for (const m of text.matchAll(/\}\[\w+\]\s*\|\|\s*\w+\)/g)) {
+  for (const m of text.matchAll(/\}\)?\[\w+\]\s*\|\|\s*\w+\)/g)) {
     const body = objectBefore(m.index);
     if (body) for (const p of body.matchAll(entryRe)) nameMap[p[1].replace(/"/g, '')] = p[2];
   }
   const out = [], seen = new Set();
-  for (const m of text.matchAll(/\}\[\w+\]\s*\+\s*"((?:\.chunk)?\.js)"/g)) {
+  for (const m of text.matchAll(/\}\)?\[\w+\]\s*\+\s*"((?:\.chunk)?\.js)"/g)) {
     const body = objectBefore(m.index);
     if (!body) continue;
     for (const p of body.matchAll(entryRe)) {
