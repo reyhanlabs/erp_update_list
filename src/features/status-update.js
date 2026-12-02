@@ -176,7 +176,7 @@ function render(){
     <div class="st-subject">${escapeHtml(i.subject)}</div>
     <div class="st-meta">${meta.map(([text, tone]) => `<span class="st-pill" data-tone="${tone}">${escapeHtml(text)}</span>`).join('')}</div>
     ${i.description ? `<details class="st-details"><summary>Description</summary><div class="st-text">${escapeHtml(i.description)}</div></details>` : ''}
-    ${notes.length ? `<details class="st-details"><summary>Latest notes (${notes.length})</summary>${notes.map(n => `<div class="st-note"><small>${escapeHtml(n.by)} · ${escapeHtml(when(n.at))}</small><div class="st-text">${escapeHtml(n.text)}</div></div>`).join('')}</details>` : ''}
+    ${notes.length ? `<details class="st-details" open><summary>Notes &amp; files in Redmine (${notes.length})</summary>${notes.map(n => `<div class="st-note"><small>${escapeHtml(n.by)} · ${escapeHtml(when(n.at))}</small>${n.text ? `<div class="st-text">${escapeHtml(n.text)}</div>` : ''}${(n.files || []).length ? `<div class="st-nfiles">${n.files.map(f => `<span>📎 ${escapeHtml(f)}</span>`).join('')}</div>` : ''}</div>`).join('')}</details>` : ''}
     <div class="st-now">Current status <strong class="st-pill st-pill-status" data-tone="${statusTone(current.name)}">${escapeHtml(current.name || '—')}</strong></div>
     ${!canUpdate ? '<p class="st-muted">Your role can view issues but not change them.</p>'
       : `<label class="st-label" for="stSelect">New status</label>

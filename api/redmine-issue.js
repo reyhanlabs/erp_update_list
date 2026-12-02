@@ -148,8 +148,10 @@ async function issueDetail(req, res, apiKey, user) {
   const statuses = ((byWorkflow ? i.allowed_statuses : (all && all.issue_statuses)) || [])
     .map(s => ({ id: s.id, name: s.name, is_closed: !!s.is_closed }));
   if (!byWorkflow && !statuses.length) return res.status(502).json({ error: 'Could not load the status list from Redmine' });
-  const notes = (i.journals || []).filter(j => String(j.notes || '').trim()).slice(-3).reverse()
-    .map(j => ({ text: String(j.notes).trim().slice(0, 1500), by: (j.user && j.user.name) || '', at: j.created_on || '' }));
+  // v5.10.2: what was written and attached before (newest first), so earlier test evidence stays visible
+  const filesOf = (j) => (j.details || []).filter(d => d.property === 'attachment' && d.new_value).map(d => String(d.new_value).slice(0, 120));
+  const notes = (i.journals || []).filter(j => String(j.notes || '').trim() || filesOf(j).length).slice(-5).reverse()
+    .map(j => ({ text: String(j.notes || '').trim().slice(0, 1500), files: filesOf(j), by: (j.user && j.user.name) || '', at: j.created_on || '' }));
   return res.status(200).json({
     issue: {
       id: i.id, subject: i.subject || '', description: String(i.description || '').slice(0, 6000),

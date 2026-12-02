@@ -4789,3 +4789,7 @@ body[data-role="viewer"] .issue-status-btn b{display:none}
 .st-modal .st-drop b{color:color-mix(in srgb,#2563eb 75%,var(--text))}
 .st-modal .st-drop:hover,.st-modal .st-drop.is-over{border-color:#2563eb;background:color-mix(in srgb,#2563eb 13%,var(--surface))}
 .st-modal .btn-primary,.st-modal .btn-primary:hover{background:linear-gradient(135deg,#1d4ed8,#2563eb);color:#fff}
+
+/* v5.10.2 */
+.st-nfiles{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.st-nfiles span{font-size:11.5px;padding:2px 8px;border-radius:999px;background:var(--bg-subtle);color:var(--text-secondary)}
