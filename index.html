@@ -914,6 +914,9 @@
             <option value="180">Period: last 180 days</option>
             <option value="365">Period: last 365 days</option>
           </select>
+          <select class="select" id="devSumDev" onchange="renderDevSummary()" title="Show one developer only">
+            <option value="all">Developer: All</option>
+          </select>
           <select class="select" id="devSumProject" onchange="renderDevSummary()">
             <option value="all">Project: All</option>
             <option value="erp">Zahir ERP</option>
@@ -1637,6 +1640,10 @@
           </div>
           <div class="card-body">
             <div class="changelog changelog-scroll" id="changelogList">
+              <div class="changelog-item">
+                <span class="cl-ver">v5.11.1</span>
+                <span class="cl-note">Developer Summary: Developer dropdown to show one person only (their issue list opens automatically)</span>
+              </div>
               <div class="changelog-item">
                 <span class="cl-ver">v5.11.0</span>
                 <span class="cl-note">New Developer Summary page (Issues menu): per developer, how many issues in each status and the average / median days from In Progress to Ready for Testing, with the issue list behind every number. History is read from Redmine in batches and remembered in the browser</span>

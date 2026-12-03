@@ -231,7 +231,14 @@ function renderDevSummary(){
     if(!S.running) el.innerHTML = `<div class="empty" style="padding:20px"><p style="margin:0;color:var(--text-tertiary);font-size:13px">No issues found for this period.</p></div>`;
     return;
   }
-  const { list, team } = compute();
+  const all = compute();
+  fillDevFilter(all.list);
+  const pick = $('devSumDev')?.value || 'all';
+  const list = pick === 'all' ? all.list : all.list.filter(r => r.name === pick);
+  const team = pick === 'all' ? all.team : (() => {
+    const ds = list.flatMap(r => r.done.map(x => x.days));
+    return { n: ds.length, avg: ds.length ? ds.reduce((a, b) => a + b, 0) / ds.length : null, med: median(ds) };
+  })();
   const maxAvg = Math.max(1, ...list.map(r => r.avg || 0));
   const used = BUCKETS.filter(b => list.some(r => r.by[b.key]));
   const hasOther = list.some(r => r.by.other);
@@ -257,7 +264,7 @@ function renderDevSummary(){
     </tr>
     <tr class="ds-detail" id="dsDetail${idx}" hidden><td colspan="${cols.length + 5}">${detailHtml(r)}</td></tr>`).join('');
   const foot = `<tr class="ds-team">
-    <td class="ds-name">All developers</td>
+    <td class="ds-name">${pick === 'all' ? 'All developers' : 'Total'}</td>
     <td class="ds-num"><b>${list.reduce((n, r) => n + r.total, 0)}</b></td>
     ${cols.map(c => `<td class="ds-num ds-st ds-${c.key}">${list.reduce((n, r) => n + (r.by[c.key] || 0), 0) || '<span class="ds-zero">·</span>'}</td>`).join('')}
     <td class="ds-num ds-avg"><b>${fmtDays(team.avg)}</b></td>
@@ -272,10 +279,26 @@ function renderDevSummary(){
     <p class="ds-foot">Status counts: every open issue, plus Resolved/Closed ones updated in the last ${S.loadedDays} days, by current assignee.
     Days: from the first time the issue went to <b>In Progress</b> to the first time it reached <b>Ready for Testing</b>, counted for the person who held it at that moment
     (calendar days, only issues that reached RFT in the last ${S.loadedDays} days).${S.missing ? ` <span class="ds-warn">${S.missing} issue${S.missing === 1 ? '' : 's'} could not be read yet — press Refresh.</span>` : ''}</p>`;
+  if(pick !== 'all' && list.length === 1) S.open = list[0].name;
   if(S.open){
     const hit = [...el.querySelectorAll('.ds-row')].find(x => x.dataset.name === S.open);
     if(hit){ hit.classList.add('is-open'); hit.nextElementSibling.hidden = false; }
   }
+}
+
+/* keep the Developer dropdown in step with the names found (and keep the current pick) */
+function fillDevFilter(list){
+  const sel = $('devSumDev');
+  if(!sel) return;
+  const names = list.map(r => r.name);
+  const cur = sel.value || 'all';
+  const sig = names.join('|');
+  if(sel.dataset.sig !== sig){
+    sel.innerHTML = '<option value="all">Developer: All</option>' +
+      list.map(r => `<option value="${escapeHtml(r.name)}">${escapeHtml(r.name)} (${r.total})</option>`).join('');
+    sel.dataset.sig = sig;
+  }
+  sel.value = (cur === 'all' || names.includes(cur)) ? cur : 'all';
 }
 
 function detailHtml(r){
