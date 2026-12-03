@@ -9,10 +9,22 @@
  *
  * Accounts live ONLY in the Vercel env var LOGIN_CHECKS (never in Firestore or the
  * browser), bound to a host, so a password is only ever sent to its own server:
- *   LOGIN_CHECKS = [{"host":"erp.zahir.dev","email":"monitor@…","password":"…",
- *                    "client":"<value of the 'client' header>","slug":"<company slug>"}, …]
+ *   LOGIN_CHECKS = [{"host":"erp.zahir.dev","email":"monitor@…","password":"…","slug":"<company slug>"}, …]
+ *   ("client" is optional: the header is computed for the current month; a pasted "client" is only a fallback)
  */
 const STEP_TIMEOUT = 15000;
+
+/* The `client` header is not a fixed value: the Zahir Online web app builds it at every sign-in as
+ *     base64( clientId + ':' + MMYY(UTC) + clientSecret )
+ * where MMYY is the current month and year (e.g. 1226 in December 2026). A value copied once from the
+ * browser therefore stops working at the next month change. clientId / clientSecret are the web app's
+ * own built-in defaults (also overridable per account with client_id / client_secret for on-premise). */
+const WEB_CLIENT_ID = 'e56954b4f6347e897f954495eab16a88';
+const WEB_CLIENT_SECRET = 'bf74cbe372';
+export function webClientHeader(acc = {}, now = new Date()){
+  const mmyy = String(now.getUTCMonth() + 1).padStart(2, '0') + String(now.getUTCFullYear()).slice(-2);
+  return Buffer.from(`${acc.client_id || WEB_CLIENT_ID}:${mmyy}${acc.client_secret || WEB_CLIENT_SECRET}`).toString('base64');
+}
 const UA = 'Mozilla/5.0 (compatible; ZahirERPUpdateManager-LoginCheck/1.0)';
 
 /* Reads LOGIN_CHECKS and says what is wrong with it (never the values). */
@@ -26,7 +38,7 @@ export function loginConfig(){
   if(!Array.isArray(list)) list = [list];
   const problems = [], accounts = [];
   list.forEach((a, n) => {
-    const miss = ['host', 'email', 'password', 'client'].filter(k => !a || !String(a[k] || '').trim());
+    const miss = ['host', 'email', 'password'].filter(k => !a || !String(a[k] || '').trim());
     if(miss.length){ problems.push(`entry ${n + 1}${a && a.host ? ` (${a.host})` : ''} is missing: ${miss.join(', ')}`); return; }
     if(!a.slug) problems.push(`entry ${n + 1} (${a.host}) has no slug: only the login is checked, not opening a data`);
     accounts.push({ ...a, host: String(a.host).trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '') });
@@ -103,12 +115,20 @@ export async function checkLogin(siteUrl, account){
   let origin;
   try { origin = new URL(siteUrl).origin; } catch(_) { return { ok: false, step: 'config', message: 'Invalid address' }; }
   const steps = [];
-  const done = (extra) => ({ configured: true, email: acc.email, slug: acc.slug || '', steps, ms: steps.reduce((n, s) => n + s.ms, 0), ...extra });
+  let clientUsed = '';
+  const done = (extra) => ({ configured: true, email: acc.email, slug: acc.slug || '', steps, clientUsed, ms: steps.reduce((n, s) => n + s.ms, 0), ...extra });
 
-  // 1) login
+  // 1) login — header computed for this month first; a configured "client" is tried only if that is refused
   const basic = Buffer.from(`${acc.email}:${acc.password}`).toString('base64');
-  // the web app sends the data's slug with the login too
-  const r1 = await call(`${origin}/api/v2/me`, { method: 'GET', headers: { authorization: `Basic ${basic}`, client: acc.client, ...(acc.slug ? { slug: acc.slug } : {}) } });
+  const clients = [{ v: webClientHeader(acc), how: 'auto' }];
+  if(acc.client && String(acc.client).trim() !== clients[0].v) clients.push({ v: String(acc.client).trim(), how: 'configured' });
+  let r1;
+  for(const c of clients){
+    // the web app sends the data's slug with the login too
+    r1 = await call(`${origin}/api/v2/me`, { method: 'GET', headers: { authorization: `Basic ${basic}`, client: c.v, ...(acc.slug ? { slug: acc.slug } : {}) } });
+    clientUsed = c.how;
+    if(r1.ok || ![401, 403].includes(r1.status)) break;     // only a refusal is worth a second try
+  }
   steps.push({ step: 'login', status: r1.status, ms: r1.ms, ok: r1.ok });
   let me = null;
   try { me = JSON.parse(r1.text); } catch(_) {}
