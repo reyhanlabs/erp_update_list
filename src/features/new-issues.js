@@ -281,7 +281,12 @@ function getFilteredNewIssues(issues){
   const q = ($('newIssuesSearch')?.value || '').toLowerCase().trim();
   const range = getNewIssuesDateRange();
   const priFilter = ($('newIssuesPriorityFilter')?.value || 'all');
+  const asgFilter = ($('newIssuesAssigneeFilter')?.value || 'all');
   let list = issues || [];
+
+  if(asgFilter !== 'all'){
+    list = list.filter(i => formatAssignee(i.assigned_to) === asgFilter);
+  }
 
   if(priFilter !== 'all'){
     list = list.filter(i => {
@@ -450,6 +455,8 @@ function updateNewIssuesCoverage(matching){
   if(proj && proj.value !== 'all') filters.push(proj.options[proj.selectedIndex]?.text || 'project');
   const pri = $('newIssuesPriorityFilter');
   if(pri && pri.value !== 'all') filters.push(pri.options[pri.selectedIndex]?.text || 'priority');
+  const asg = $('newIssuesAssigneeFilter');
+  if(asg && asg.value !== 'all') filters.push(asg.value);
   const dt = $('newIssuesDateFilter');
   if(dt && dt.value !== 'all') filters.push(dt.options[dt.selectedIndex]?.text || 'date');
   renderListCoverage('newIssuesCoverage', {
@@ -464,13 +471,32 @@ function clearNewIssuesFilters(){
   set('newIssuesSearch', '');
   set('newIssuesProjectFilter', 'all');
   set('newIssuesPriorityFilter', 'all');
+  set('newIssuesAssigneeFilter', 'all');
   set('newIssuesDateFilter', 'all');
   setQuickFilter('all', renderNewIssues);
+}
+
+/** Fill the Assignee dropdown with every name in the loaded issues (keeps the current pick). */
+function fillAssigneeFilter(){
+  const sel = $('newIssuesAssigneeFilter');
+  if(!sel) return;
+  const by = window.__newIssuesByProject || {};
+  const count = new Map();
+  Object.values(by).forEach(b => (b && !b.error ? (b.issues || []) : []).forEach(i => {
+    const n = formatAssignee(i.assigned_to);
+    count.set(n, (count.get(n) || 0) + 1);
+  }));
+  const names = [...count.keys()].sort((a, b) => (a === 'Unassigned') - (b === 'Unassigned') || a.localeCompare(b));
+  const cur = sel.value || 'all';
+  sel.innerHTML = '<option value="all">Developer: All</option>' +
+    names.map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)} (${count.get(n)})</option>`).join('');
+  sel.value = (cur === 'all' || count.has(cur)) ? cur : 'all';
 }
 
 function renderNewIssues(){
   const el = $('newIssuesBody');
   if(!el) return;
+  try { fillAssigneeFilter(); } catch(_){}
 
   // Date filter toggle
   try {
