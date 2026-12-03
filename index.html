@@ -1641,6 +1641,10 @@
           <div class="card-body">
             <div class="changelog changelog-scroll" id="changelogList">
               <div class="changelog-item">
+                <span class="cl-ver">v5.11.4</span>
+                <span class="cl-note">Login check: each server has its own client id / secret (demo.zahirerp.com differs from erp.zahir.dev), so they are now read from the checked site itself instead of using one built-in pair</span>
+              </div>
+              <div class="changelog-item">
                 <span class="cl-ver">v5.11.3</span>
                 <span class="cl-note">Login check for Dev / Prod servers: the “client” header is now computed for the current month (Zahir Online changes it every month), so a value pasted once into LOGIN_CHECKS no longer breaks the check at month change; “client” in LOGIN_CHECKS is optional</span>
               </div>

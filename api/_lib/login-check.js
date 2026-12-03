@@ -27,6 +27,45 @@ export function webClientHeader(acc = {}, now = new Date()){
 }
 const UA = 'Mozilla/5.0 (compatible; ZahirERPUpdateManager-LoginCheck/1.0)';
 
+/* Each Zahir site ships its own client id / secret in its JavaScript (demo.zahirerp.com differs from erp.zahir.dev),
+ * so they are read from the site being checked: login page → main.js → the chunks it loads first → the chunk that
+ * holds localStorage 'onpremise-client-id' … || '<default>'. Remembered per site for 6 hours. */
+const siteCreds = new Map();
+async function textOf(url, ms){
+  const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), ms);
+  try { const r = await fetch(url, { signal: ctrl.signal, redirect: 'follow', headers: { 'User-Agent': UA } }); return r.ok ? await r.text() : ''; }
+  catch(_) { return ''; } finally { clearTimeout(t); }
+}
+export async function discoverClientCreds(origin, budgetMs = 9000){
+  const hit = siteCreds.get(origin);
+  if(hit && Date.now() - hit.at < 6 * 3600 * 1000) return hit.v;
+  const started = Date.now();
+  let v = null;
+  try {
+    const html = await textOf(`${origin}/auth`, 6000);
+    const srcs = [...html.matchAll(/<script[^>]+src=["']([^"']+\.js)["']/gi)].map(m => new URL(m[1], origin + '/').href).filter(u => u.startsWith(origin));
+    const rtUrl = srcs.find(u => /\/runtime\./.test(u)), mainUrl = srcs.find(u => /\/main\./.test(u));
+    if(rtUrl && mainUrl){
+      const [rt, main] = await Promise.all([textOf(rtUrl, 6000), textOf(mainUrl, 6000)]);
+      const mp = rt.match(/\(?\{((?:\s*"?[\w$-]+"?\s*:\s*"[0-9a-f]{8,}"\s*,?)+)\}\)?\[\w+\]/);
+      const files = {};
+      if(mp) for(const m of mp[1].matchAll(/"?([\w$-]+)"?\s*:\s*"([0-9a-f]{8,})"/g)) files[m[1]] = m[2];
+      const suffix = (rt.match(/\+"((?:\.chunk)?\.js)"/) || [, '.chunk.js'])[1];
+      const dir = rtUrl.slice(0, rtUrl.lastIndexOf('/') + 1);
+      const ids = [...new Set([...main.matchAll(/\.e\((\d+)\)/g)].map(m => m[1]))].filter(id => files[id]);
+      for(let i = 0; i < ids.length && !v && Date.now() - started < budgetMs; i += 10){
+        const texts = await Promise.all(ids.slice(i, i + 10).map(id => textOf(`${dir}${id}.${files[id]}${suffix}`, 6000)));
+        for(const t of texts){
+          const a = t.match(/onpremise-client-id["']\)\s*\|\|\s*["']([^"']+)["']/), b = t.match(/onpremise-client-secret["']\)\s*\|\|\s*["']([^"']+)["']/);
+          if(a && b){ v = { client_id: a[1], client_secret: b[1] }; break; }
+        }
+      }
+    }
+  } catch(_) { v = null; }
+  siteCreds.set(origin, { at: Date.now(), v });
+  return v;
+}
+
 /* Reads LOGIN_CHECKS and says what is wrong with it (never the values). */
 export function loginConfig(){
   let raw = String(process.env.LOGIN_CHECKS || '').trim();
@@ -120,8 +159,14 @@ export async function checkLogin(siteUrl, account){
 
   // 1) login — header computed for this month first; a configured "client" is tried only if that is refused
   const basic = Buffer.from(`${acc.email}:${acc.password}`).toString('base64');
-  const clients = [{ v: webClientHeader(acc), how: 'auto' }];
-  if(acc.client && String(acc.client).trim() !== clients[0].v) clients.push({ v: String(acc.client).trim(), how: 'configured' });
+  // header candidates (at most 2 attempts, so a wrong password cannot lock the account): this site's own id/secret read from its
+  // JavaScript (or the built-in defaults if that fails) → the configured "client"
+  const own = (acc.client_id && acc.client_secret) ? null : await discoverClientCreds(origin);
+  const clients = [];
+  const add = (v, how) => { if(v && !clients.some(c => c.v === v)) clients.push({ v, how }); };
+  add(webClientHeader(own ? { ...acc, ...own } : acc), own ? 'auto (site)' : 'auto');
+  if(!own) add(webClientHeader(acc), 'auto');
+  add(acc.client && String(acc.client).trim(), 'configured');
   let r1;
   for(const c of clients){
     // the web app sends the data's slug with the login too
