@@ -15,6 +15,7 @@ import { loadRedmineProjects } from '../redmine/projects.js';
 import { getIssueStatusDef } from '../features/issue-status.js';
 import { openNewIssuesView, refreshDashNewIssueCounts } from '../features/new-issues.js';
 import { openActiveWorkView } from '../features/active-work.js';
+import { openDevSummaryView } from '../features/dev-summary.js';
 import { openWhatNextView, refreshDashAttention } from '../features/what-next.js';
 import { renderNotes } from '../features/notes.js';
 import { onDocsShown } from '../features/docs.js';
@@ -38,6 +39,7 @@ const VIEW_META = {
   clients:  { title:'By Client', sub:'All clients from Redmine, and their issues', addBtn:false },
   sites:    { title:'Client Versions', sub:"Clients' Zahir ERP sites and the version each one runs", addBtn:false },
   activework:{ title:'Active Work', sub:'In Progress & On Deploy · who is working on what', addBtn:false },
+  devsummary:{ title:'Developer Summary', sub:'Issues per developer · average days from In Progress to Ready for Testing', addBtn:false },
   whatnext: { title:'What Next', sub:'Ranked New issues · which to work on first', addBtn:false },
   createissue:{ title:'New Issue', sub:'Create issue and push to Redmine', addBtn:false },
   notes:      { title:'Notes', sub:'Quick notes and reminders', addBtn:false },
@@ -89,7 +91,7 @@ document.querySelectorAll('.nav-item').forEach(btn=>{
      /?view=summaries
      /?view=settings
    ============================================================ */
-const VALID_VIEWS = new Set(['clientupdates','history','links','dashboard','plans','summaries','tester','newissues','activework','whatnext','createissue','notes','meetings','clients','sites','share','settings','docs','kb']);
+const VALID_VIEWS = new Set(['clientupdates','history','links','dashboard','plans','summaries','tester','newissues','activework','devsummary','whatnext','createissue','notes','meetings','clients','sites','share','settings','docs','kb']);
 const VALID_TESTER_CATS = new Set(['all','frontend','backend','design','other']);
 let __applyingRoute = false; // prevent pushState loop
 
@@ -156,6 +158,8 @@ function applyRouteFromUrl({ replaceUrl = true } = {}){
       openNewIssuesView();
     } else if(view === 'activework' && typeof openActiveWorkView === 'function'){
       openActiveWorkView();
+    } else if(view === 'devsummary' && typeof openDevSummaryView === 'function'){
+      openDevSummaryView();
     } else if(view === 'whatnext' && typeof openWhatNextView === 'function'){
       openWhatNextView();
     } else {

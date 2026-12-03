@@ -56,6 +56,36 @@ async function resolveStatusId(apiKey, statusName) {
   return found ? { id: found.id, name: found.name } : null;
 }
 
+/* ---- Status history (Developer Summary) ----
+ * Reads the journals of one issue and finds: the first time it went to
+ * In Progress, the first time it reached Ready for Testing after that, and the
+ * assignee who held it right before that move (the person who did the work —
+ * the current assignee is often the tester by then). */
+const IN_PROGRESS_RE = /^(in\s*progress|on\s*progress|progress)$/i;
+const RFT_RE = /ready.*test/i;
+
+function statusHistoryOf(issue, nameOf) {
+  const journals = (issue.journals || []).slice().sort((a, b) => String(a.created_on || '').localeCompare(String(b.created_on || '')));
+  const moves = [];        // status changes: { at, idx, to }
+  const owners = [];       // assignee changes: { idx, from, to }
+  journals.forEach((j, idx) => {
+    for (const d of j.details || []) {
+      if (d.property !== 'attr') continue;
+      if (d.name === 'status_id') moves.push({ at: j.created_on || '', idx, to: nameOf.get(String(d.new_value)) || '' });
+      else if (d.name === 'assigned_to_id') owners.push({ idx, from: d.old_value ? String(d.old_value) : '', to: d.new_value ? String(d.new_value) : '' });
+    }
+  });
+  const ip = moves.find(m => IN_PROGRESS_RE.test(m.to.trim()));
+  if (!ip) return { ip: null, rft: null, by: null };
+  const rft = moves.find(m => m.idx >= ip.idx && RFT_RE.test(m.to));
+  const current = issue.assigned_to && issue.assigned_to.id != null ? String(issue.assigned_to.id) : '';
+  // who held the issue at the moment it moved (before that same journal's own changes)
+  const at = rft || ip;
+  let holder = owners.length ? owners[0].from : current;
+  for (const o of owners) { if (o.idx < at.idx) holder = o.to; else break; }
+  return { ip: ip.at || null, rft: rft ? rft.at || null : null, by: holder || current || null };
+}
+
 /* ---- Client name catalogue (for Knowledge Base suggestions) ----
  * Collects every distinct value of the "Client Name" custom field by paging
  * through issues in all projects the API key can see. Works without admin
@@ -239,6 +269,34 @@ export default async function handler(req, res) {
       };
       for (let i = 0; i < ids.length; i += 6) await Promise.all(ids.slice(i, i + 6).map(one));
       return res.status(200).json({ journals: out, partial: ids.some(id => !out[id]) });
+    }
+
+    // Status history per issue (Developer Summary, v5.11.0): ids=1,2,3 (max 30).
+    // For each issue: when it first went to In Progress, when it first reached
+    // Ready for Testing after that, and who held it just before that move.
+    if (resource === 'status_history') {
+      const ids = String(req.query.ids || '').split(',').map(x => x.trim()).filter(x => /^\d{1,9}$/.test(x)).slice(0, 30);
+      if (!ids.length) return res.status(400).json({ error: 'ids required' });
+      let statuses;
+      try { statuses = await fetchStatusesWithRetry(apiKey); }
+      catch (err) { return res.status(502).json({ error: 'Could not load statuses', detail: String(err.message || err) }); }
+      const nameOf = new Map(statuses.map(st => [String(st.id), String(st.name || '')]));
+      const started = Date.now();
+      const out = {};
+      const people = {};      // user id → name, so the page can name an assignee who no longer holds the issue
+      const one = async (id) => {
+        if (Date.now() - started > 8000) return;          // stay inside the function time limit
+        try {
+          const d = await redmineGet(apiKey, `/issues/${id}.json?include=journals`);
+          const is = d.issue || {};
+          [is.assigned_to, is.author, ...(is.journals || []).map(j => j.user)].forEach(u => { if (u && u.id != null && u.name) people[u.id] = u.name; });
+          out[id] = statusHistoryOf(is, nameOf);
+        } catch (err) {
+          out[id] = { error: err.status || 'failed' };
+        }
+      };
+      for (let i = 0; i < ids.length; i += 8) await Promise.all(ids.slice(i, i + 8).map(one));
+      return res.status(200).json({ history: out, people, partial: ids.some(id => !out[id]) });
     }
 
     // List custom fields (to resolve "Client Name" id, etc.)

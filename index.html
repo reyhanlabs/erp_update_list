@@ -144,6 +144,12 @@
       <span class="label">What Next</span>
       <span class="count" id="countWhatNext" data-zero="1">0</span>
     </button>
+    <button class="nav-item" data-view="devsummary" onclick="openDevSummaryView()" title="Issues per developer and average days from In Progress to Ready for Testing">
+      <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/>
+      </svg>
+      <span class="label">Developer Summary</span>
+    </button>
     <button class="nav-item" data-view="createissue" onclick="openCreateIssueView()">
       <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
         <path d="M12 5v14M5 12h14"/>
@@ -887,6 +893,38 @@
       </div>
     </section>
 
+    <!-- DEVELOPER SUMMARY: issues per developer + average In Progress → RFT days -->
+    <section class="view" id="view-devsummary">
+      <div class="card tester-card">
+        <div class="card-head">
+          <h3>
+            <span class="mark" style="background:linear-gradient(135deg,#8b5cf6,#3b82f6)"></span>
+            Developer Summary
+            <span class="badge badge-cyan" id="devSumTotalBadge" style="margin-left:8px">—</span>
+          </h3>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+            <span class="meta-chip" style="font-size:11.5px" id="devSumProgress"></span>
+            <button type="button" class="btn btn-secondary btn-sm" id="btnRefreshDevSum" onclick="loadDevSummary(true)">Refresh</button>
+          </div>
+        </div>
+        <div class="toolbar toolbar-float" style="margin:12px 12px 0;box-shadow:none">
+          <select class="select" id="devSumPeriod" onchange="loadDevSummary(true)" title="Resolved/Closed issues and the day counts cover this period">
+            <option value="30">Period: last 30 days</option>
+            <option value="90" selected>Period: last 90 days</option>
+            <option value="180">Period: last 180 days</option>
+            <option value="365">Period: last 365 days</option>
+          </select>
+          <select class="select" id="devSumProject" onchange="renderDevSummary()">
+            <option value="all">Project: All</option>
+            <option value="erp">Zahir ERP</option>
+            <option value="erp-one">Zahir ERP One</option>
+            <option value="mfg">Manufacturing</option>
+          </select>
+        </div>
+        <div id="devSumBody" style="padding:12px"></div>
+      </div>
+    </section>
+
     <!-- ACTIVE WORK: In Progress + On Deploy -->
     <section class="view" id="view-activework">
       <div class="card tester-card">
@@ -1599,6 +1637,10 @@
           </div>
           <div class="card-body">
             <div class="changelog changelog-scroll" id="changelogList">
+              <div class="changelog-item">
+                <span class="cl-ver">v5.11.0</span>
+                <span class="cl-note">New Developer Summary page (Issues menu): per developer, how many issues in each status and the average / median days from In Progress to Ready for Testing, with the issue list behind every number. History is read from Redmine in batches and remembered in the browser</span>
+              </div>
               <div class="changelog-item">
                 <span class="cl-ver">v5.10.4</span>
                 <span class="cl-note">New Developer filter in the issue list: pick a name to see only that person's issues, with the count per name</span>
