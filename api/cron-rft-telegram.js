@@ -17,11 +17,10 @@
  * Hobby plan may limit frequency; external cron (cron-job.org) also works.
  */
 
-import { adminDb } from './_lib/firebase-admin.js';
 import { safeEqual } from './_lib/auth.js';
+import { claimRft, releaseRft, rftMessage } from './_lib/rft-state.js';
 
 const REDMINE_BASE = 'https://pjm.zahironline.com';
-const STATE_DOC = 'system/rftTelegramState';
 
 const RFT_PROJECTS = [
   { id: 75, label: 'Zahir ERP' },
@@ -80,40 +79,6 @@ async function fetchRftForProject(apiKey, statusId, projectId) {
   return all;
 }
 
-async function loadState() {
-  try {
-    const snap = await adminDb().doc(STATE_DOC).get();
-    if (!snap.exists) return { notifiedIds: [], seeded: false };
-    const d = snap.data() || {};
-    let notifiedIds = [];
-    // Stored as a JSON string (compatible with the old REST format)
-    try {
-      notifiedIds = Array.isArray(d.notifiedIds) ? d.notifiedIds : JSON.parse(d.notifiedIds || '[]');
-    } catch (_) { notifiedIds = []; }
-    if (!Array.isArray(notifiedIds)) notifiedIds = [];
-    return { notifiedIds: notifiedIds.map(String), seeded: d.seeded === true };
-  } catch (err) {
-    console.warn('state load err', err.message);
-    return { notifiedIds: [], seeded: false, stateError: err.message };
-  }
-}
-
-async function saveState(notifiedIds, seeded) {
-  // Keep last 2000 ids to bound size
-  const trimmed = notifiedIds.map(String).slice(-2000);
-  try {
-    await adminDb().doc(STATE_DOC).set({
-      notifiedIds: JSON.stringify(trimmed),
-      seeded: !!seeded,
-      updatedAt: new Date().toISOString()
-    });
-    return true;
-  } catch (err) {
-    console.warn('state save err', err.message);
-    return false;
-  }
-}
-
 async function sendTelegram(token, chatId, text) {
   const r = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
     method: 'POST',
@@ -162,6 +127,7 @@ export default async function handler(req, res) {
   try {
     const statusId = await resolveRftStatusId(redmineKey);
     const merged = [];
+    let failed = 0;
     for (const p of RFT_PROJECTS) {
       try {
         const issues = await fetchRftForProject(redmineKey, statusId, p.id);
@@ -175,8 +141,12 @@ export default async function handler(req, res) {
           });
         });
       } catch (err) {
+        failed++;
         console.warn('project fetch', p.id, err.message);
       }
+    }
+    if (failed === RFT_PROJECTS.length) {
+      return res.status(502).json({ error: 'Could not read any project from Redmine', hint: 'Redmine may be down; the next run will try again.' });
     }
 
     // Deduplicate
@@ -184,65 +154,51 @@ export default async function handler(req, res) {
     merged.forEach((i) => { if (!byId.has(i.id)) byId.set(i.id, i); });
     const issues = Array.from(byId.values());
 
-    const state = await loadState();
-    // Never treat an unreadable state as "first run" — that would re-seed or spam
-    if (state.stateError) {
+    // Claim the ids in the shared list (browsers use the same one), so an issue
+    // that a browser tab already announced is not announced again here.
+    let claim;
+    try {
+      claim = await claimRft(issues.map((i) => i.id), { seed: true });
+    } catch (err) {
       return res.status(500).json({
         error: 'Could not read cron state from Firestore',
-        detail: state.stateError,
+        detail: err.message,
         hint: 'Check FIREBASE_SERVICE_ACCOUNT in Vercel → Environment Variables.'
       });
     }
-    let notified = new Set(state.notifiedIds || []);
 
     // First successful run: seed only (no spam of entire queue)
-    if (!state.seeded || notified.size === 0) {
-      issues.forEach((i) => notified.add(String(i.id)));
-      const saved = await saveState(Array.from(notified), true);
+    if (claim.seeded) {
       return res.status(200).json({
         ok: true,
         action: 'seeded',
         count: issues.length,
-        stateSaved: saved,
-        hint: saved
-          ? 'Baseline saved. Next new RFT will notify Telegram.'
-          : 'Could not save state — check FIREBASE_SERVICE_ACCOUNT.'
+        stateSaved: true,
+        hint: 'Baseline saved. Next new RFT will notify Telegram.'
       });
     }
 
-    const fresh = issues.filter((i) => !notified.has(String(i.id)));
+    const freshIds = new Set(claim.fresh);
+    const fresh = issues.filter((i) => freshIds.has(String(i.id)));
     if (!fresh.length) {
-      return res.status(200).json({ ok: true, action: 'none', rftTotal: issues.length, newCount: 0 });
+      return res.status(200).json({ ok: true, action: 'none', rftTotal: issues.length, newCount: 0, partial: failed > 0 });
     }
 
-    // Notify
-    let text = `🆕 Ready for Testing — ${fresh.length} new\n\n`;
-    fresh.slice(0, 15).forEach((i) => {
-      text += `#${i.id}`;
-      if (i.priority) text += ` [${i.priority}]`;
-      if (i.category) text += ` · ${i.category}`;
-      if (i.project) text += ` · ${i.project}`;
-      text += `\n${(i.subject || '').slice(0, 120)}\nhttps://pjm.zahironline.com/issues/${i.id}\n\n`;
-    });
-    if (fresh.length > 15) text += `…and ${fresh.length - 15} more\n`;
-
-    await sendTelegram(tgToken, chatId, text.trim());
-
-    fresh.forEach((i) => notified.add(String(i.id)));
-    // Drop ids no longer in RFT queue (optional cleanup)
-    const current = new Set(issues.map((i) => String(i.id)));
-    notified = new Set(Array.from(notified).filter((id) => current.has(id) || fresh.some((f) => String(f.id) === id)));
-    // Keep notified of current RFT + just sent
-    issues.forEach((i) => notified.add(String(i.id)));
-
-    const saved = await saveState(Array.from(notified), true);
+    try {
+      await sendTelegram(tgToken, chatId, rftMessage(fresh));
+    } catch (err) {
+      // not sent: give the ids back so the next run tries again
+      await releaseRft(fresh.map((i) => i.id)).catch((e) => console.warn('release', e.message));
+      throw err;
+    }
 
     return res.status(200).json({
       ok: true,
       action: 'notified',
       newCount: fresh.length,
       ids: fresh.map((i) => i.id),
-      stateSaved: saved
+      stateSaved: true,
+      partial: failed > 0
     });
   } catch (err) {
     console.error('cron-rft-telegram', err);

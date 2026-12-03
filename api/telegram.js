@@ -4,10 +4,13 @@
  *   TELEGRAM_BOT_TOKEN          — required
  *   TELEGRAM_CHAT_ID            — default chat (used when body.chatId is empty)
  *   TELEGRAM_ALLOWED_CHAT_IDS   — optional comma list of extra allowed chats
- * Body: { chatId?, text }
+ * Body: { chatId?, text }  or  { chatId?, rft: [{ id, priority, category, project, subject }] }
+ * With `rft` the server builds the text and sends only the issues nobody announced yet
+ * (list shared with the daily cron), so several browsers do not repeat each other.
  * The bot can only post to chats on the server-side allowlist.
  */
 import { requireUser } from './_lib/auth.js';
+import { claimRft, releaseRft, rftMessage } from './_lib/rft-state.js';
 
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
@@ -24,6 +27,7 @@ export default async function handler(req, res) {
     });
   }
 
+  let claimed = [];   // rft ids this call claimed; given back if the send fails
   try {
     let body = req.body;
     if (typeof body === 'string') {
@@ -43,7 +47,26 @@ export default async function handler(req, res) {
     }
 
     const chatId = String(body?.chatId || '').trim() || defaultChat;
-    const text = body?.text;
+    let text = body?.text;
+    const rft = Array.isArray(body?.rft) ? body.rft.filter(i => i && /^\d{1,9}$/.test(String(i.id))).slice(0, 100) : null;
+    if (rft) {
+      if (!rft.length) return res.status(400).json({ error: 'rft list is empty' });
+      let items = rft;
+      try {
+        const { fresh } = await claimRft(rft.map(i => i.id));
+        const ok = new Set(fresh);
+        items = rft.filter(i => ok.has(String(i.id)));
+        claimed = items.map(i => i.id);
+      } catch (err) {
+        // shared list unavailable: send as before rather than lose the alert
+        console.warn('rft claim failed', err.message);
+      }
+      if (!items.length) return res.status(200).json({ ok: true, skipped: rft.length, sent: 0 });
+      text = rftMessage(items.map(i => ({
+        id: i.id, priority: String(i.priority || ''), category: String(i.category || ''),
+        project: String(i.project || ''), subject: String(i.subject || '')
+      })));
+    }
     if (!text) {
       return res.status(400).json({ error: 'text required' });
     }
@@ -67,6 +90,7 @@ export default async function handler(req, res) {
     });
     const data = await r.json().catch(() => ({}));
     if (!r.ok || !data.ok) {
+      if (claimed.length) await releaseRft(claimed).catch(() => {});
       const desc = data.description || 'Telegram API error';
       let hint = desc;
       if (/unauthorized/i.test(desc)) hint = 'Bot token invalid — check TELEGRAM_BOT_TOKEN';
@@ -75,8 +99,9 @@ export default async function handler(req, res) {
       if (/parse/i.test(desc)) hint = 'Message format error';
       return res.status(502).json({ error: desc, hint });
     }
-    return res.status(200).json({ ok: true });
+    return res.status(200).json({ ok: true, sent: rft ? (claimed.length || rft.length) : undefined });
   } catch (err) {
+    if (claimed.length) await releaseRft(claimed).catch(() => {});
     return res.status(500).json({ error: err.message || 'Send failed' });
   }
 }

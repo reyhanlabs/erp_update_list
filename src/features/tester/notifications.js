@@ -405,25 +405,28 @@ async function sendTelegramRftAlert(fresh){
   const chatId = ($('telegramChatId')?.value || localStorage.getItem(TG_CHAT_KEY) || '').trim();
   if(!chatId || !fresh || !fresh.length) return;
 
-  let text = `🆕 Ready for Testing — ${fresh.length} new\n\n`;
-  fresh.slice(0, 15).forEach(i => {
-    const proj = i._projectLabel || i.project?.name || '';
-    const pri = i.priority?.name || '';
-    const sub = (i.subject || '').slice(0, 120);
-    const cat = i.category?.name || '';
-    text += `#${i.id}`;
-    if(pri) text += ` [${pri}]`;
-    if(cat) text += ` · ${cat}`;
-    if(proj) text += ` · ${proj}`;
-    text += `\n${sub}\nhttps://pjm.zahironline.com/issues/${i.id}\n\n`;
-  });
-  if(fresh.length > 15) text += `…and ${fresh.length - 15} more\n`;
+  // Real alerts go as a list: the server keeps one shared "already sent" list
+  // (browsers + daily cron), so two tabs or two people never announce the same issue.
+  const items = fresh.map(i => ({
+    id: i.id,
+    priority: i.priority?.name || '',
+    category: i.category?.name || '',
+    project: i._projectLabel || i.project?.name || '',
+    subject: (i.subject || '').slice(0, 120)
+  }));
+  const isTest = items.some(i => !/^\d+$/.test(String(i.id)));
+  let payload;
+  if(isTest){
+    payload = { chatId, text: items.map(i => `🆕 Ready for Testing — test\n\n#${i.id}\n${i.subject}`).join('\n\n') };
+  } else {
+    payload = { chatId, rft: items };
+  }
 
   try {
     const r = await apiFetch('/api/telegram', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ chatId, text: text.trim() })
+      body: JSON.stringify(payload)
     });
     const data = await r.json().catch(() => ({}));
     if(!r.ok){
@@ -431,8 +434,13 @@ async function sendTelegramRftAlert(fresh){
       toast('Telegram RFT alert failed: ' + (data.hint || data.error || r.status), 'error');
       return;
     }
-    console.info('[telegram RFT] sent', fresh.length);
-    toast('Telegram: ' + fresh.length + ' new RFT notified');
+    if(data.sent === 0){
+      console.info('[telegram RFT] already announced by another browser or the daily check — skipped', fresh.length);
+      return;
+    }
+    const n = typeof data.sent === 'number' ? data.sent : fresh.length;
+    console.info('[telegram RFT] sent', n);
+    toast('Telegram: ' + n + ' new RFT notified');
   } catch(err){
     console.warn('[telegram RFT] network', err);
     toast('Telegram RFT alert network error', 'error');
